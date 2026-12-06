@@ -487,6 +487,43 @@ inside a webview (error -25208), so a 20-line Swift helper posting CGEvents is
 what drives the release build. Worth knowing the next time something has to be
 proven in the real window.
 
+**Table batch (2026-12-06)** — issue #18, the spec is the issue:
+
+- **Rows and columns can be added and removed** — this REVERSES the v2.2 plan's
+  "that is a table editor" ruling. Adding the row an agent forgot is a
+  fix-in-place correction, and ⌘E to pipe syntax for it is exactly what the
+  table widget exists to avoid. Scope held at four operations (add below, add
+  right, delete row, delete column), as controls on the open cell, no menu
+  items. Pure functions in `table.ts`; existing cells are never re-padded.
+  Tables without outer pipes are where it bites: a blank row needs its outer
+  pipes (`  |  ` is one empty cell), a column appended to a row with no closing
+  pipe brings one (a trailing blank cell is trimmed, and the header stops
+  matching the delimiter row), and deleting down to one column keeps a pipe —
+  `a` over `--` is a setext heading.
+- **The open cell is a state object** (`OpenCell`) whose text equals its source
+  byte for byte — a typed `|` is written back into the cell as `\|`. Its
+  `range` and `text` are updated BEFORE every change the cell dispatches, so a
+  mismatch means somebody else changed the buffer (an agent's reload, a tab
+  switch's `setState`), and the edit ends instead of writing at offsets that
+  now hold their text. Found in review, not by a test: nothing fires blur when
+  a focused element is removed, so the open cell outlived its DOM.
+- **Format menu in a cell**: inline commands run the unchanged pure specs on a
+  throwaway `EditorState` of the cell; block commands do nothing.
+  `isolateHistory`, because an untyped dispatch JOINS adjacent typing in CM's
+  history (`joinableUserEvent` accepts a missing userEvent).
+- **⌘Z / ⇧⌘Z / ⌘A in a cell**: CM's history commands with a custom dispatch —
+  one undo stack; a step confined to the cell reloads it, any other closes it.
+  History scrolls to the editor's own cursor, which is outside the table, so
+  the cell path restores a `scrollSnapshot`. Row/column edits park the cursor
+  on the line below the table first, so undoing one lands there.
+- **`<br>`** (exactly `<br>`, `<br/>`, `<br />`) renders in table cells only:
+  a markdown-it inline rule, html stays off. Not a replace over the rendered
+  string — inside a code span the tag is escaped the same way and must stay
+  text. Every other tag stays visible: a review surface must not hide what an
+  agent wrote.
+- `.lp-table` carries a constant 9px of padding (−9px margin) as room for the
+  controls to straddle its borders; `overflow-x` clips both axes.
+
 Open polish debt: diff visuals — colors, deletion carets and the pill are
 functional but not yet visually resolved.
 
