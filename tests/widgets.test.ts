@@ -27,6 +27,20 @@ describe("TableWidget sanitization (string-in/string-out, no hooks)", () => {
     }
   });
 
+  it("breaks a cell's line at <br>, however it is spelled (#18)", () => {
+    const md = "| a |\n|---|\n| one<br>two<br/>three<br />four<BR>five |";
+    const cell = new TableWidget(md, 0).toDOM(VIEW).querySelector("td")!;
+    expect(cell.querySelectorAll("br").length).toBe(4);
+    expect(cell.textContent).toBe("onetwothreefourfive");
+  });
+
+  it("leaves every other tag, and <br> in code, as visible text (#18)", () => {
+    const md = "| a |\n|---|\n| <details>x</details> <kbd>K</kbd> `<br>` <!-- note --> |";
+    const cell = new TableWidget(md, 0).toDOM(VIEW).querySelector("td")!;
+    expect(cell.querySelector("br, details, kbd")).toBeNull();
+    expect(cell.textContent).toBe("<details>x</details> <kbd>K</kbd> <br> <!-- note -->");
+  });
+
   it("keeps safe inline formatting, drops data: URLs", () => {
     const md = "| a |\n|---|\n| **bold** [x](data:text/html,<script>) |";
     const dom = new TableWidget(md, 0).toDOM(VIEW);
