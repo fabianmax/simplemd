@@ -93,7 +93,11 @@ html, body, #app {
 
 /* overflow-x rather than a squeezed layout: macOS overlay scrollbars take no
    layout height, so the widget's measured height is unchanged. */
-.lp-table { padding: 2px 0; overflow-x: auto; }
+/* The padding is room for the row/column controls (#18) to straddle the
+   table's outer borders — overflow-x clips both axes — and the negative margin
+   keeps the table itself on the text's measure. It is always there, so nothing
+   moves when a cell opens. */
+.lp-table { position: relative; padding: 9px; margin: 0 -9px; overflow-x: auto; }
 /* width:100% so the columns have the whole measure to divide — shrink-to-fit
    left a table wrapping inside half the line while the other half sat empty.
    table-layout stays auto: content decides the split, the measure only sets
@@ -122,6 +126,24 @@ html, body, #app {
   outline-offset: -2px;
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
+/* Row/column controls on the open cell (#18), straddling its borders. */
+.lp-tool {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  font: 600 13px/16px -apple-system, BlinkMacSystemFont, sans-serif;
+  text-align: center;
+  color: #fff;
+  background: var(--accent);
+  cursor: pointer;
+  opacity: 0.85;
+}
+.lp-tool:hover { opacity: 1; }
+.lp-tool[data-kind^="del"] { background: var(--fg-dim); }
 
 /* --- find popup (@codemirror/search, own panel) --------------------------- */
 /* The panel container is pulled OUT of the editor's flex column so the popup

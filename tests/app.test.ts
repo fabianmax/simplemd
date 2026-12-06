@@ -87,6 +87,21 @@ describe("window chrome", () => {
     expect(app.view.state.selection.main.from).toBe(first.from);
   });
 
+  it("Format ▸ Bold with a table cell open bolds the cell, nothing else (#18)", async () => {
+    const content = "text\n\n| a | b |\n|---|---|\n| one | two |\n";
+    ipcStub.readFile.mockResolvedValueOnce({ content, hash: "h1" });
+    await app.openPath("/docs/plan.md");
+    const cell = [...root.querySelectorAll<HTMLElement>(".lp-table td")].find(
+      (c) => c.textContent === "two",
+    )!;
+    cell.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    document.getSelection()!.selectAllChildren(cell);
+
+    await app.handleMenu("fmt:bold");
+    expect(app.view.state.doc.toString()).toBe(content.replace("two", "**two**"));
+    expect(root.querySelector(".lp-cell-edit")).toBe(cell);
+  });
+
   it("searches the source, markdown syntax included (#6)", async () => {
     ipcStub.readFile.mockResolvedValueOnce({ content: "# Heading\n\ntext\n", hash: "h1" });
     await app.openPath("/docs/plan.md");

@@ -7,6 +7,7 @@ import {
   type TransactionSpec,
 } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
+import { cellOpen, formatCell } from "./live-preview/widgets";
 
 /** Toggle an inline marker pair (** * ~~ `) around each selection range. */
 export function toggleInlineSpec(state: EditorState, marker: string): TransactionSpec {
@@ -151,26 +152,38 @@ export function insertTableSpec(state: EditorState): TransactionSpec {
 
 // --- dispatch wrappers (what menu events call) ---------------------------------
 
-const run = (view: EditorView, spec: TransactionSpec) => {
-  view.dispatch(spec);
+type SpecOf = (state: EditorState) => TransactionSpec;
+
+/** Inline formats apply to an open table cell when there is one (#18). */
+const inlineFormat = (make: SpecOf) => (view: EditorView) => {
+  if (formatCell(view, make)) return; // focusing the editor would close the cell
+  view.dispatch(make(view.state));
+  view.focus();
+};
+
+/** Block formats mean nothing inside a GFM cell: with one open they do nothing,
+ *  rather than edit the document where the reader is not looking. */
+const blockFormat = (make: SpecOf) => (view: EditorView) => {
+  if (cellOpen(view)) return;
+  view.dispatch(make(view.state));
   view.focus();
 };
 
 export const formatCommands: Record<string, (view: EditorView) => void> = {
-  "fmt:bold": (v) => run(v, toggleInlineSpec(v.state, "**")),
-  "fmt:italic": (v) => run(v, toggleInlineSpec(v.state, "*")),
-  "fmt:strike": (v) => run(v, toggleInlineSpec(v.state, "~~")),
-  "fmt:code": (v) => run(v, toggleInlineSpec(v.state, "`")),
-  "fmt:link": (v) => run(v, insertLinkSpec(v.state)),
-  "fmt:fence": (v) => run(v, insertCodeFenceSpec(v.state)),
-  "fmt:task": (v) => run(v, toggleTaskListSpec(v.state)),
-  "fmt:list": (v) => run(v, toggleBulletListSpec(v.state)),
-  "fmt:table": (v) => run(v, insertTableSpec(v.state)),
-  "fmt:h0": (v) => run(v, setHeadingSpec(v.state, 0)),
-  "fmt:h1": (v) => run(v, setHeadingSpec(v.state, 1)),
-  "fmt:h2": (v) => run(v, setHeadingSpec(v.state, 2)),
-  "fmt:h3": (v) => run(v, setHeadingSpec(v.state, 3)),
-  "fmt:h4": (v) => run(v, setHeadingSpec(v.state, 4)),
-  "fmt:h5": (v) => run(v, setHeadingSpec(v.state, 5)),
-  "fmt:h6": (v) => run(v, setHeadingSpec(v.state, 6)),
+  "fmt:bold": inlineFormat((s) => toggleInlineSpec(s, "**")),
+  "fmt:italic": inlineFormat((s) => toggleInlineSpec(s, "*")),
+  "fmt:strike": inlineFormat((s) => toggleInlineSpec(s, "~~")),
+  "fmt:code": inlineFormat((s) => toggleInlineSpec(s, "`")),
+  "fmt:link": inlineFormat(insertLinkSpec),
+  "fmt:fence": blockFormat(insertCodeFenceSpec),
+  "fmt:task": blockFormat(toggleTaskListSpec),
+  "fmt:list": blockFormat(toggleBulletListSpec),
+  "fmt:table": blockFormat(insertTableSpec),
+  "fmt:h0": blockFormat((s) => setHeadingSpec(s, 0)),
+  "fmt:h1": blockFormat((s) => setHeadingSpec(s, 1)),
+  "fmt:h2": blockFormat((s) => setHeadingSpec(s, 2)),
+  "fmt:h3": blockFormat((s) => setHeadingSpec(s, 3)),
+  "fmt:h4": blockFormat((s) => setHeadingSpec(s, 4)),
+  "fmt:h5": blockFormat((s) => setHeadingSpec(s, 5)),
+  "fmt:h6": blockFormat((s) => setHeadingSpec(s, 6)),
 };
